@@ -4,6 +4,8 @@ Notable changes to ccline. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-10-14
+
 ### Added
 - Claude apps gateway spend limit (`$314/$500/mo`, or `63% spend` until the gateway reports dollars), colored and with `↻` like the rate limits. Shown only when Claude Code sends it.
 
