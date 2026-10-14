@@ -98,10 +98,10 @@ fn shows_rate_limits() {
     cmd.assert()
         .success()
         .stdout(predicate::str::contains(
-            "\x1b[90m5h\x1b[0m \x1b[38;2;122;158;86m24%\x1b[0m",
+            "\x1b[38;2;122;158;86m24%\x1b[0m\x1b[90m/5h\x1b[0m",
         ))
         .stdout(predicate::str::contains(
-            "\x1b[90m7d\x1b[0m \x1b[38;2;176;67;94m81%\x1b[0m",
+            "\x1b[38;2;176;67;94m81%\x1b[0m\x1b[90m/7d\x1b[0m",
         ));
 }
 
@@ -144,9 +144,9 @@ fn shows_reset_time_when_red() {
     let mut cmd = cargo_bin_cmd!("ccline");
     // 1h20m30s: the extra 30s keeps the minutes stable while the test runs
     cmd.write_stdin(limits_json(85.0, 3600 + 20 * 60 + 30));
-    cmd.assert()
-        .success()
-        .stdout(predicate::str::contains("85%\x1b[0m \x1b[90m↻1h20m\x1b[0m"));
+    cmd.assert().success().stdout(predicate::str::contains(
+        "85%\x1b[0m\x1b[90m/5h\x1b[0m \x1b[90m↻1h20m\x1b[0m",
+    ));
 }
 
 #[test]
@@ -166,6 +166,41 @@ fn no_reset_time_when_already_past() {
         .success()
         .stdout(predicate::str::contains("90%"))
         .stdout(predicate::str::contains("↻").not());
+}
+
+#[test]
+fn shows_spend_limit_in_dollars() {
+    let mut cmd = cargo_bin_cmd!("ccline");
+    cmd.write_stdin(
+        r#"{"workspace":{"current_dir":"/tmp/foo/bar"},"rate_limits":{"spend_limit":{"used_percentage":62.8,"resets_at":1740787200,"used_usd":314.12,"limit_usd":500,"period":"monthly"}}}"#,
+    );
+    cmd.assert().success().stdout(predicate::str::contains(
+        "\x1b[38;2;176;154;66m$314/$500\x1b[0m\x1b[90m/mo\x1b[0m",
+    ));
+}
+
+#[test]
+fn shows_spend_percentage_without_dollars() {
+    let mut cmd = cargo_bin_cmd!("ccline");
+    cmd.write_stdin(
+        r#"{"workspace":{"current_dir":"/tmp/foo/bar"},"rate_limits":{"spend_limit":{"used_percentage":12.4,"resets_at":1740787200}}}"#,
+    );
+    cmd.assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "\x1b[38;2;122;158;86m12%\x1b[0m\x1b[90m spend\x1b[0m",
+        ))
+        .stdout(predicate::str::contains("5h").not());
+}
+
+#[test]
+fn no_spend_limit_without_gateway() {
+    let mut cmd = cargo_bin_cmd!("ccline");
+    cmd.write_stdin(limits_json(20.0, 3600));
+    cmd.assert()
+        .success()
+        .stdout(predicate::str::contains("spend").not())
+        .stdout(predicate::str::contains("/mo").not());
 }
 
 #[test]

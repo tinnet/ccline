@@ -43,12 +43,24 @@ struct ContextWindow {
 struct RateLimits {
     five_hour: Option<RateLimitWindow>,
     seven_day: Option<RateLimitWindow>,
+    spend_limit: Option<SpendLimit>,
 }
 
 #[derive(Deserialize)]
 struct RateLimitWindow {
     used_percentage: Option<f64>,
     resets_at: Option<u64>,
+}
+
+/// Claude apps gateway spend limit. The dollar fields arrive in a separate,
+/// slower request, so they can be absent while `used_percentage` is present.
+#[derive(Deserialize)]
+struct SpendLimit {
+    used_percentage: Option<f64>,
+    resets_at: Option<u64>,
+    used_usd: Option<f64>,
+    limit_usd: Option<f64>,
+    period: Option<String>,
 }
 
 // Monokai Pro palette at ~60% brightness
@@ -115,6 +127,23 @@ fn usage_color(pct: f64) -> &'static str {
         YELLOW
     } else {
         GREEN
+    }
+}
+
+/// Once a limit is red, how long until it resets: ` ↻1h20m`.
+fn reset_suffix(pct: f64, resets_at: Option<u64>, now: u64) -> String {
+    resets_at
+        .filter(|&at| pct >= 80.0 && at > now)
+        .map(|at| format!(" {GRAY}↻{}{RESET}", human_duration(at - now)))
+        .unwrap_or_default()
+}
+
+/// Whole dollars, or cents below $10: `$314`, `$4.50`.
+fn usd(v: f64) -> String {
+    if v < 10.0 {
+        format!("${v:.2}")
+    } else {
+        format!("${v:.0}")
     }
 }
 
@@ -218,31 +247,55 @@ fn main() {
         }
     }
 
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+
     // Subscription rate limit usage (Pro/Max only; each window may be absent)
-    // Once a window is red, also show how long until it resets.
     if let Some(ref limits) = input.rate_limits {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
         let windows: Vec<String> = [("5h", &limits.five_hour), ("7d", &limits.seven_day)]
             .into_iter()
             .filter_map(|(label, window)| {
                 let window = window.as_ref()?;
                 let pct = window.used_percentage?;
-                let reset = window
-                    .resets_at
-                    .filter(|&at| pct >= 80.0 && at > now)
-                    .map(|at| format!(" {GRAY}↻{}{RESET}", human_duration(at - now)))
-                    .unwrap_or_default();
                 Some(format!(
-                    "{GRAY}{label}{RESET} {}{:.0}%{RESET}{reset}",
+                    "{}{:.0}%{RESET}{GRAY}/{label}{RESET}{}",
                     usage_color(pct),
-                    pct
+                    pct,
+                    reset_suffix(pct, window.resets_at, now)
                 ))
             })
             .collect();
         if !windows.is_empty() {
             segments.push(windows.join(" "));
+        }
+    }
+
+    // Claude apps gateway spend limit: dollars once the gateway reports them, else the percentage
+    if let Some(spend) = input
+        .rate_limits
+        .as_ref()
+        .and_then(|l| l.spend_limit.as_ref())
+    {
+        if let Some(pct) = spend.used_percentage {
+            let color = usage_color(pct);
+            let body = match (spend.used_usd, spend.limit_usd) {
+                (Some(used), Some(limit)) => {
+                    let period = match spend.period.as_deref() {
+                        Some("daily") => "/day",
+                        Some("weekly") => "/wk",
+                        Some("monthly") => "/mo",
+                        _ => "",
+                    };
+                    format!(
+                        "{color}{}/{}{RESET}{GRAY}{period}{RESET}",
+                        usd(used),
+                        usd(limit)
+                    )
+                }
+                _ => format!("{color}{pct:.0}%{RESET}{GRAY} spend{RESET}"),
+            };
+            segments.push(format!("{body}{}", reset_suffix(pct, spend.resets_at, now)));
         }
     }
 
@@ -277,6 +330,13 @@ mod tests {
         assert_eq!(human_duration(45 * 60), "45m");
         assert_eq!(human_duration(3600 + 20 * 60 + 59), "1h20m");
         assert_eq!(human_duration(2 * 86400 + 3 * 3600 + 120), "2d3h");
+    }
+
+    #[test]
+    fn test_usd() {
+        assert_eq!(usd(314.12), "$314");
+        assert_eq!(usd(500.0), "$500");
+        assert_eq!(usd(4.5), "$4.50");
     }
 
     #[test]

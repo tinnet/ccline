@@ -19,7 +19,13 @@ eval "$(cat | jq -r '
   "five_lvl=\((.rate_limits.five_hour.used_percentage // 0) | if . >= 80 then "RED" elif . >= 50 then "YELLOW" else "GREEN" end) " +
   "seven_lvl=\((.rate_limits.seven_day.used_percentage // 0) | if . >= 80 then "RED" elif . >= 50 then "YELLOW" else "GREEN" end) " +
   "five_reset=\((.rate_limits.five_hour // {}) | reset_in | @sh) " +
-  "seven_reset=\((.rate_limits.seven_day // {}) | reset_in | @sh)"
+  "seven_reset=\((.rate_limits.seven_day // {}) | reset_in | @sh) " +
+  "spend=\((.rate_limits.spend_limit.used_percentage // "") | @sh) " +
+  "spend_used=\((.rate_limits.spend_limit.used_usd // "") | @sh) " +
+  "spend_limit=\((.rate_limits.spend_limit.limit_usd // "") | @sh) " +
+  "spend_period=\(.rate_limits.spend_limit.period | if . == "daily" then "/day" elif . == "weekly" then "/wk" elif . == "monthly" then "/mo" else "" end | @sh) " +
+  "spend_lvl=\((.rate_limits.spend_limit.used_percentage // 0) | if . >= 80 then "RED" elif . >= 50 then "YELLOW" else "GREEN" end) " +
+  "spend_reset=\((.rate_limits.spend_limit // {}) | reset_in | @sh)"
 ')"
 last_two=$(echo "$cwd" | rev | cut -d/ -f1-2 | rev)
 
@@ -98,7 +104,7 @@ limit_window() {
   eval "lvl_color=\$$3"
   reset=""
   [ -n "$4" ] && reset=" ${GRAY}↻$4${RST}"
-  printf '%s' "${GRAY}$1${RST} ${lvl_color}$(printf '%.0f' "$2")%%${RST}${reset}"
+  printf '%s' "${lvl_color}$(printf '%.0f' "$2")%%${RST}${GRAY}/$1${RST}${reset}"
 }
 
 limits=""
@@ -110,9 +116,27 @@ if [ -n "$limits" ]; then
   limits_info="${SEP}${limits}"
 fi
 
+# Whole dollars, or cents below $10
+usd() {
+  awk -v n="$1" 'BEGIN { printf (n < 10 ? "$%.2f" : "$%.0f"), n }'
+}
+
+# Claude apps gateway spend limit: dollars once the gateway reports them, else the percentage
+spend_info=""
+if [ -n "$spend" ]; then
+  eval "lvl_color=\$$spend_lvl"
+  if [ -n "$spend_used" ] && [ -n "$spend_limit" ]; then
+    spend_info="${lvl_color}$(usd "$spend_used")/$(usd "$spend_limit")${RST}${GRAY}${spend_period}${RST}"
+  else
+    spend_info="${lvl_color}$(printf '%.0f' "$spend")%%${RST}${GRAY} spend${RST}"
+  fi
+  [ -n "$spend_reset" ] && spend_info="${spend_info} ${GRAY}↻${spend_reset}${RST}"
+  spend_info="${SEP}${spend_info}"
+fi
+
 effort_suffix=""
 if [ -n "$effort" ]; then
   effort_suffix=" ${GRAY}(${RST}${YELLOW}${effort}${RST}${GRAY})${RST}"
 fi
 
-printf "${GREEN}${model}${RST}${effort_suffix}${SEP}${mark}${CYAN}${last_two}${RST}${git_info}${ctx_info}${limits_info}${SEP}${GRAY}~${RST}${LGRAY}${cost_fmt}${RST}"
+printf "${GREEN}${model}${RST}${effort_suffix}${SEP}${mark}${CYAN}${last_two}${RST}${git_info}${ctx_info}${limits_info}${spend_info}${SEP}${GRAY}~${RST}${LGRAY}${cost_fmt}${RST}"

@@ -11,10 +11,8 @@
     <tspan fill="#555"> | </tspan>
     <tspan fill="#b09a42">10%/200k ctx</tspan>
     <tspan fill="#555"> | </tspan>
-    <tspan fill="#555">5h</tspan>
-    <tspan fill="#7a9e56">24%</tspan>
-    <tspan fill="#555">7d</tspan>
-    <tspan fill="#7a9e56">41%</tspan>
+    <tspan fill="#7a9e56">24%</tspan><tspan fill="#555">/5h</tspan>
+    <tspan fill="#7a9e56">41%</tspan><tspan fill="#555">/7d</tspan>
     <tspan fill="#555"> | </tspan>
     <tspan fill="#555">~</tspan><tspan fill="#aaa">$0.12</tspan>
   </text>

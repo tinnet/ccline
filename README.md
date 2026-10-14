@@ -14,11 +14,11 @@ It's also kinder to your battery. Over a full day of heavy coding, those saved m
 
 ## Fork and customize
 
-The layout is hardcoded in `src/main.rs` (~230 lines plus tests). There's no config file by design — editing source and running `cargo build --release` is faster than parsing config on every invocation.
+The layout is hardcoded in `src/main.rs` (~310 lines plus tests). There's no config file by design — editing source and running `cargo build --release` is faster than parsing config on every invocation.
 
 Claude Code sends a [rich JSON payload](https://code.claude.com/docs/en/statusline#available-data) on stdin with every refresh. This project currently uses only a subset:
 
-**Used:** `workspace.current_dir`, `model.display_name`, `effort.level`, `context_window.context_window_size`, `context_window.used_percentage`, `rate_limits.five_hour.used_percentage`, `rate_limits.seven_day.used_percentage`, `rate_limits.*.resets_at`, `cost.total_cost_usd`, plus git via libgit2.
+**Used:** `workspace.current_dir`, `model.display_name`, `effort.level`, `context_window.context_window_size`, `context_window.used_percentage`, `rate_limits.five_hour.used_percentage`, `rate_limits.seven_day.used_percentage`, `rate_limits.*.resets_at`, `rate_limits.spend_limit.used_percentage/used_usd/limit_usd/period`, `cost.total_cost_usd`, plus git via libgit2.
 
 **Available but unused:**
 
@@ -29,7 +29,6 @@ Claude Code sends a [rich JSON payload](https://code.claude.com/docs/en/statusli
 | Workspace | `cwd` (same as `current_dir`), `workspace.project_dir`, `workspace.added_dirs`, `workspace.git_worktree`, `workspace.repo.host/owner/name`, `worktree.*` |
 | Cost | `cost.total_duration_ms`, `cost.total_api_duration_ms`, `cost.total_lines_added/removed` |
 | Context | `context_window.total_input_tokens/total_output_tokens`, `context_window.remaining_percentage`, `context_window.current_usage.*`, `exceeds_200k_tokens` |
-| Limits | `rate_limits.spend_limit.*` (Claude apps gateway only) |
 | Prompt cache | `prompt_cache.*` (warm, hit ratio, misses, TTL, …) |
 | Pull request | `pr.number`, `pr.url`, `pr.review_state`, `pr.kind` |
 
@@ -83,7 +82,8 @@ With mise or from source, add to `~/.claude/settings.json`:
 | Path | muted cyan `#5a9ea0` | Last 2 of `workspace.current_dir` |
 | Git | muted purple `#7a6db0` | `git2` branch + dirty |
 | Context | muted yellow `#b09a42` | `used_percentage`/`context_window_size` |
-| Rate limits | green / yellow / red at 50% and 80% | `rate_limits.five_hour` and `seven_day` usage (Pro/Max only; hidden when absent). From 80%, also the time until reset (`↻1h20m`) |
+| Rate limits | green / yellow / red at 50% and 80% | `rate_limits.five_hour` and `seven_day` usage as `24%/5h 41%/7d` (Pro/Max only; hidden when absent). From 80%, also the time until reset (`↻1h20m`) |
+| Spend limit | green / yellow / red at 50% and 80% | `rate_limits.spend_limit` (Claude apps gateway only; hidden when absent): `$314/$500/mo`, or `63% spend` until the gateway reports dollars. From 80%, also `↻` |
 | Cost | gray `~` + light gray | `cost.total_cost_usd`: what the session would cost at API list price (`~`), not what a subscription pays |
 | Separators | dark gray | `\x1b[90m` |
 
