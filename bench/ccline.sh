@@ -13,7 +13,6 @@ eval "$(cat | jq -r '
   "effort=\((.effort.level // "") | @sh) " +
   "cost=\(.cost.total_cost_usd) " +
   "pct=\((.context_window.used_percentage // "") | @sh) " +
-  "win=\(.context_window.context_window_size) " +
   "five=\((.rate_limits.five_hour.used_percentage // "") | @sh) " +
   "seven=\((.rate_limits.seven_day.used_percentage // "") | @sh) " +
   "five_lvl=\((.rate_limits.five_hour.used_percentage // 0) | if . >= 80 then "RED" elif . >= 50 then "YELLOW" else "GREEN" end) " +
@@ -28,20 +27,6 @@ eval "$(cat | jq -r '
   "spend_reset=\((.rate_limits.spend_limit // {}) | reset_in | @sh)"
 ')"
 last_two=$(echo "$cwd" | rev | cut -d/ -f1-2 | rev)
-
-human_tokens() {
-  n=$1
-  if [ "$n" -ge 1000000 ]; then
-    m=$(awk "BEGIN{printf \"%.1f\", $n/1000000}")
-    echo "${m%.0}M"
-  elif [ "$n" -ge 10000 ]; then
-    echo "$((n / 1000))k"
-  elif [ "$n" -ge 1000 ]; then
-    awk "BEGIN{printf \"%.1fk\", $n/1000}"
-  else
-    echo "$n"
-  fi
-}
 
 cost_fmt=$(printf '$%.2f' "$cost")
 
@@ -94,7 +79,7 @@ fi
 
 ctx_info=""
 if [ -n "$pct" ]; then
-  ctx_info="${SEP}${YELLOW}$(printf '%.0f' "$pct")%%/$(human_tokens "$win") ctx${RST}"
+  ctx_info="${SEP}${YELLOW}$(printf '%.0f' "$pct")%% ctx${RST}"
 fi
 
 # Subscription rate limit usage; $1 = label, $2 = percentage, $3 = color variable name,

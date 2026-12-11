@@ -86,7 +86,7 @@ fn shows_context_usage() {
     cmd.write_stdin(full_json());
     cmd.assert()
         .success()
-        .stdout(predicate::str::contains("10%/200k ctx"));
+        .stdout(predicate::str::contains("10% ctx"));
 }
 
 #[test]

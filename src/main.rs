@@ -35,7 +35,6 @@ struct Cost {
 
 #[derive(Deserialize)]
 struct ContextWindow {
-    context_window_size: Option<u64>,
     used_percentage: Option<f64>,
 }
 
@@ -161,19 +160,6 @@ fn human_duration(secs: u64) -> String {
     }
 }
 
-fn human_tokens(n: u64) -> String {
-    if n >= 1_000_000 {
-        let m = format!("{:.1}", n as f64 / 1_000_000.0);
-        format!("{}M", m.strip_suffix(".0").unwrap_or(&m))
-    } else if n >= 10_000 {
-        format!("{}k", n / 1000)
-    } else if n >= 1_000 {
-        format!("{:.1}k", n as f64 / 1000.0)
-    } else {
-        format!("{}", n)
-    }
-}
-
 fn short_path(path: &str) -> String {
     if path == "/" {
         return "/".to_string();
@@ -241,9 +227,10 @@ fn main() {
 
     // Context window usage
     if let Some(ref ctx) = input.context_window {
-        if let (Some(pct), Some(window)) = (ctx.used_percentage, ctx.context_window_size) {
-            let ctx_str = format!("{:.0}%/{} ctx", pct, human_tokens(window));
-            segments.push(format!("{YELLOW}{ctx_str}{RESET}"));
+        // Relative to the auto-compact window (Claude Code >= 2.1.336), not
+        // context_window_size, so the window size would mislabel it.
+        if let Some(pct) = ctx.used_percentage {
+            segments.push(format!("{YELLOW}{pct:.0}% ctx{RESET}"));
         }
     }
 
@@ -337,36 +324,6 @@ mod tests {
         assert_eq!(usd(314.12), "$314");
         assert_eq!(usd(500.0), "$500");
         assert_eq!(usd(4.5), "$4.50");
-    }
-
-    #[test]
-    fn test_human_tokens_small() {
-        assert_eq!(human_tokens(847), "847");
-    }
-
-    #[test]
-    fn test_human_tokens_low_k() {
-        assert_eq!(human_tokens(1234), "1.2k");
-    }
-
-    #[test]
-    fn test_human_tokens_mid_k() {
-        assert_eq!(human_tokens(42000), "42k");
-    }
-
-    #[test]
-    fn test_human_tokens_millions() {
-        assert_eq!(human_tokens(1_523_400), "1.5M");
-    }
-
-    #[test]
-    fn test_human_tokens_whole_millions() {
-        assert_eq!(human_tokens(1_000_000), "1M");
-    }
-
-    #[test]
-    fn test_human_tokens_zero() {
-        assert_eq!(human_tokens(0), "0");
     }
 
     #[test]
