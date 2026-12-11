@@ -4,6 +4,8 @@ Notable changes to ccline. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-11
+
 ### Changed
 - The context segment reads `62% ctx` instead of `62%/1M ctx`. Since Claude Code 2.1.336 the percentage is measured against the auto-compact window, which can be smaller than the model's window, so showing the model's window size next to it was misleading.
 
